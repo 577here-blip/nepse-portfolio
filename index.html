@@ -124,6 +124,24 @@ body{background:radial-gradient(ellipse at top right,#142439 0,transparent 40rem
 @media(max-width:880px){.brand{margin-bottom:0}.nav button[data-view=cashflows]{margin-top:0}}
 @media(max-width:610px){.top{align-items:flex-start}}
 @media(max-width:700px){.calendar-date{padding-inline:2px;min-width:19px;height:21px;font-size:13px}}
+/* market-dashboard-start */
+.market-body{display:grid;gap:14px;margin-top:14px}
+.market-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px}
+.market-grid .panel{min-width:0}
+.market-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.market-stats>div{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;min-width:0}
+.market-stats strong{display:block;font-size:clamp(17px,2.3vw,27px);letter-spacing:-.03em;overflow-wrap:anywhere}
+.market-stats .label{font-size:13px;color:var(--muted)}
+.market-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:5px 0}
+.market-plot{display:block;width:100%;height:auto;margin-top:9px;overflow:visible}
+.market-plot text{fill:var(--muted);font-size:15px}
+.market-grid-line{stroke:var(--line);stroke-width:1}
+.market-body details{margin-top:9px}
+.market-body summary{cursor:pointer;color:var(--muted)}
+.market-body .micro+.micro{margin-top:6px}
+@media(max-width:1100px){.market-grid{grid-template-columns:1fr}}
+@media(max-width:420px){.market-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.market-stats>div:last-child{grid-column:1/-1}}
+/* market-dashboard-end */
 </style>
 </head>
 <body>
@@ -133,6 +151,7 @@ body{background:radial-gradient(ellipse at top right,#142439 0,transparent 40rem
   <label class="portfolio-control" id="portfolio-switch-wrap" hidden>Portfolio<select id="portfolio-switch" class="portfolio-name"></select></label>
   <nav class="nav" aria-label="Dashboard sections">
     <button data-view="home" aria-current="page"><i aria-hidden="true">⌂</i>Portfolios</button>
+    <button data-view="market"><i aria-hidden="true">◈</i>Market</button>
     <button data-view="overview"><i aria-hidden="true">▦</i>Overview</button>
     <button data-view="positions"><i aria-hidden="true">◫</i>Open positions</button>
     <button data-view="trades"><i aria-hidden="true">☷</i>Trade log</button>
@@ -154,6 +173,26 @@ body{background:radial-gradient(ellipse at top right,#142439 0,transparent 40rem
   <div class="notice good import-status" id="auto-receipt" hidden><span id="auto-receipt-text"></span><button class="btn" id="undo-import" type="button">Undo import</button></div>
   <div class="notice" id="notice" hidden><span id="price-status"></span><button class="btn" id="enter-price" data-editable>Manage prices</button></div>
   <section id="home"><div class="portfolio-grid" id="portfolio-grid"></div></section>
+  <section id="market" hidden>
+    <div class="panel">
+      <div class="panel-head"><div><h2>NEPSE at the close</h2><p id="market-asof" role="status"></p></div><button class="btn" type="button" id="market-refresh" data-editable>Refresh market</button></div>
+      <div id="market-regime"></div>
+    </div>
+    <div class="market-body" id="market-body" hidden>
+      <div class="market-grid">
+        <section class="panel"><div class="panel-head"><div><h2>Index and regime</h2><p>Latest 60 sessions</p></div></div><div id="market-trend"></div></section>
+        <section class="panel"><div class="panel-head"><div><h2>Ordinary-share breadth</h2><p>Latest 20 sessions and today's close-to-close participation</p></div></div><div id="market-breadth"></div></section>
+      </div>
+      <section class="panel"><div class="panel-head"><div><h2>Sector strength</h2><p>Ranked by 20-session performance relative to NEPSE. Sector and benchmark returns use the same start and end sessions.</p></div></div>
+        <p class="micro table-hint">Scroll the table for more columns.</p><div id="market-sectors" class="table-wrap" tabindex="0" role="region" aria-label="Sector returns and strength relative to NEPSE"></div>
+      </section>
+      <details class="panel"><summary>Data sources and methodology</summary>
+        <p class="micro">Breadth uses listed ordinary shares identified in the current security reference. Funds, bonds, debentures and promoter shares are excluded. Historical breadth uses this same roster and can omit former listings. Prices are unadjusted, so corporate actions can affect signals.</p>
+        <p class="micro">Broad strength requires at least 60% above the 50 SMA and 50% above the 200 SMA. Broad weakness requires at most 40% above the 50 SMA and less than 50% above the 200 SMA. Other readings are mixed. A regime requires moving-average coverage of at least 80% for the 50 SMA and 70% for the 200 SMA among ordinary shares with a close.</p>
+        <p class="micro">The published session is reconciled against the dated price file and NEPSE index history. <a href="https://github.com/srijankarki07/nepse-data" target="_blank" rel="noopener noreferrer">Closing-price and sector archive</a> · <a href="https://github.com/binayabaral/nepal-market-data/tree/main/data/reference" target="_blank" rel="noopener noreferrer">Listed-security reference</a></p>
+      </details>
+    </div>
+  </section>
   <section id="overview" hidden>
     <div class="metrics" id="metrics"></div>
     <div class="middle">
@@ -458,6 +497,1229 @@ body{background:radial-gradient(ellipse at top right,#142439 0,transparent 40rem
     ],
     "rights": [["NICA","27 Nov 2026"]]
   }
+}
+</script>
+<script id="market-pulse-data" type="application/json">{
+  "version": 3,
+  "date": "2026-12-04",
+  "previous": "2026-12-03",
+  "allCount": 361,
+  "unknownCount": 0,
+  "index": {
+    "close": 2608.78,
+    "change": -0.61,
+    "turnover": 4459761971.76
+  },
+  "breadth": {
+    "date": "2026-12-04",
+    "symbolCount": 280,
+    "advances": 57,
+    "declines": 213,
+    "flat": 8,
+    "above50": 75,
+    "total50": 279,
+    "above200": 55,
+    "total200": 258,
+    "nearHigh": 26,
+    "nearLow": 143,
+    "total52": 254,
+    "close": 2608.78,
+    "ema": 2630.2434836824705,
+    "sma": 2622.2096,
+    "regime": "Broad weakness"
+  },
+  "points": [
+    {
+      "date": "2026-08-24",
+      "symbolCount": 278,
+      "advances": 46,
+      "declines": 229,
+      "flat": 2,
+      "above50": 39,
+      "total50": 270,
+      "above200": 32,
+      "total200": 248,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2599.58,
+      "ema": 2643.700905777531,
+      "sma": 2656.2624,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-08-25",
+      "symbolCount": 277,
+      "advances": 79,
+      "declines": 186,
+      "flat": 12,
+      "above50": 35,
+      "total50": 269,
+      "above200": 32,
+      "total200": 247,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2594.27,
+      "ema": 2639.2071870704826,
+      "sma": 2654.0388000000003,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-08-26",
+      "symbolCount": 278,
+      "advances": 23,
+      "declines": 251,
+      "flat": 3,
+      "above50": 21,
+      "total50": 270,
+      "above200": 26,
+      "total200": 248,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2558.35,
+      "ema": 2631.856533700439,
+      "sma": 2651.0952,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-08-27",
+      "symbolCount": 279,
+      "advances": 146,
+      "declines": 118,
+      "flat": 14,
+      "above50": 27,
+      "total50": 271,
+      "above200": 28,
+      "total200": 249,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2557.31,
+      "ema": 2625.079576091308,
+      "sma": 2648.232,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-08-31",
+      "symbolCount": 278,
+      "advances": 21,
+      "declines": 253,
+      "flat": 4,
+      "above50": 17,
+      "total50": 272,
+      "above200": 24,
+      "total200": 248,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2513.42,
+      "ema": 2614.9287055375526,
+      "sma": 2644.4582,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-01",
+      "symbolCount": 277,
+      "advances": 181,
+      "declines": 84,
+      "flat": 12,
+      "above50": 21,
+      "total50": 271,
+      "above200": 26,
+      "total200": 247,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2522.66,
+      "ema": 2606.540641397775,
+      "sma": 2640.8984,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-02",
+      "symbolCount": 278,
+      "advances": 192,
+      "declines": 75,
+      "flat": 10,
+      "above50": 35,
+      "total50": 272,
+      "above200": 26,
+      "total200": 248,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2538.11,
+      "ema": 2600.319673997977,
+      "sma": 2638.171,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-03",
+      "symbolCount": 278,
+      "advances": 144,
+      "declines": 123,
+      "flat": 10,
+      "above50": 34,
+      "total50": 272,
+      "above200": 29,
+      "total200": 248,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2542.77,
+      "ema": 2595.0878854527064,
+      "sma": 2635.8259999999996,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-07",
+      "symbolCount": 278,
+      "advances": 195,
+      "declines": 78,
+      "flat": 4,
+      "above50": 50,
+      "total50": 273,
+      "above200": 32,
+      "total200": 249,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2560.84,
+      "ema": 2591.974441320642,
+      "sma": 2634.0124,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-09",
+      "symbolCount": 277,
+      "advances": 73,
+      "declines": 193,
+      "flat": 11,
+      "above50": 47,
+      "total50": 272,
+      "above200": 32,
+      "total200": 248,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2545.4,
+      "ema": 2587.7404012005836,
+      "sma": 2631.9302000000002,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-10",
+      "symbolCount": 278,
+      "advances": 68,
+      "declines": 198,
+      "flat": 11,
+      "above50": 45,
+      "total50": 273,
+      "above200": 33,
+      "total200": 250,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2531.55,
+      "ema": 2582.6321829096214,
+      "sma": 2629.9019999999996,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-11",
+      "symbolCount": 277,
+      "advances": 238,
+      "declines": 30,
+      "flat": 9,
+      "above50": 64,
+      "total50": 272,
+      "above200": 42,
+      "total200": 250,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2559.49,
+      "ema": 2580.528348099656,
+      "sma": 2628.9252,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-14",
+      "symbolCount": 275,
+      "advances": 226,
+      "declines": 47,
+      "flat": 2,
+      "above50": 83,
+      "total50": 272,
+      "above200": 42,
+      "total200": 249,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2585.04,
+      "ema": 2580.9384982724146,
+      "sma": 2627.5674000000004,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-15",
+      "symbolCount": 278,
+      "advances": 264,
+      "declines": 10,
+      "flat": 1,
+      "above50": 122,
+      "total50": 275,
+      "above200": 58,
+      "total200": 253,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2633.62,
+      "ema": 2585.727725702195,
+      "sma": 2627.0056,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-09-16",
+      "symbolCount": 279,
+      "advances": 42,
+      "declines": 224,
+      "flat": 12,
+      "above50": 102,
+      "total50": 276,
+      "above200": 53,
+      "total200": 254,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2612.42,
+      "ema": 2588.1542960929046,
+      "sma": 2626.186,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-17",
+      "symbolCount": 278,
+      "advances": 177,
+      "declines": 85,
+      "flat": 16,
+      "above50": 114,
+      "total50": 275,
+      "above200": 58,
+      "total200": 254,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2624.36,
+      "ema": 2591.4457237208226,
+      "sma": 2626.1310000000003,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-09-18",
+      "symbolCount": 279,
+      "advances": 195,
+      "declines": 74,
+      "flat": 9,
+      "above50": 133,
+      "total50": 276,
+      "above200": 62,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2647.22,
+      "ema": 2596.516112473475,
+      "sma": 2626.0418,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-09-22",
+      "symbolCount": 279,
+      "advances": 138,
+      "declines": 130,
+      "flat": 11,
+      "above50": 136,
+      "total50": 276,
+      "above200": 63,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2654.28,
+      "ema": 2601.7673749758865,
+      "sma": 2626.6956000000005,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-09-23",
+      "symbolCount": 278,
+      "advances": 23,
+      "declines": 253,
+      "flat": 2,
+      "above50": 100,
+      "total50": 275,
+      "above200": 58,
+      "total200": 255,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2618.03,
+      "ema": 2603.245795432624,
+      "sma": 2627.0178,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-24",
+      "symbolCount": 278,
+      "advances": 174,
+      "declines": 96,
+      "flat": 7,
+      "above50": 110,
+      "total50": 274,
+      "above200": 55,
+      "total200": 254,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2629.81,
+      "ema": 2605.6607231205676,
+      "sma": 2627.5984000000003,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-09-28",
+      "symbolCount": 279,
+      "advances": 47,
+      "declines": 224,
+      "flat": 6,
+      "above50": 93,
+      "total50": 276,
+      "above200": 55,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2613.33,
+      "ema": 2606.357930109607,
+      "sma": 2628.4613999999997,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-29",
+      "symbolCount": 278,
+      "advances": 68,
+      "declines": 200,
+      "flat": 10,
+      "above50": 80,
+      "total50": 275,
+      "above200": 52,
+      "total200": 255,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2603.71,
+      "ema": 2606.117209190552,
+      "sma": 2629.0098,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-09-30",
+      "symbolCount": 279,
+      "advances": 108,
+      "declines": 157,
+      "flat": 13,
+      "above50": 73,
+      "total50": 275,
+      "above200": 51,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2598.89,
+      "ema": 2605.460190173229,
+      "sma": 2629.1818,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-01",
+      "symbolCount": 279,
+      "advances": 139,
+      "declines": 128,
+      "flat": 11,
+      "above50": 73,
+      "total50": 277,
+      "above200": 50,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2599.15,
+      "ema": 2604.8865365211173,
+      "sma": 2629.208800000001,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-02",
+      "symbolCount": 279,
+      "advances": 61,
+      "declines": 207,
+      "flat": 11,
+      "above50": 68,
+      "total50": 277,
+      "above200": 51,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2587.25,
+      "ema": 2603.2832150191975,
+      "sma": 2627.4030000000002,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-05",
+      "symbolCount": 278,
+      "advances": 31,
+      "declines": 243,
+      "flat": 4,
+      "above50": 56,
+      "total50": 276,
+      "above200": 45,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2566.76,
+      "ema": 2599.962922744725,
+      "sma": 2624.3534000000004,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-06",
+      "symbolCount": 279,
+      "advances": 169,
+      "declines": 95,
+      "flat": 14,
+      "above50": 62,
+      "total50": 277,
+      "above200": 46,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2578.73,
+      "ema": 2598.032657040659,
+      "sma": 2621.3982,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-07",
+      "symbolCount": 279,
+      "advances": 100,
+      "declines": 167,
+      "flat": 12,
+      "above50": 58,
+      "total50": 277,
+      "above200": 45,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2572.34,
+      "ema": 2595.696960946054,
+      "sma": 2618.5942,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-08",
+      "symbolCount": 278,
+      "advances": 140,
+      "declines": 127,
+      "flat": 11,
+      "above50": 65,
+      "total50": 276,
+      "above200": 47,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2574.65,
+      "ema": 2593.783600860049,
+      "sma": 2615.5527999999995,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-09",
+      "symbolCount": 279,
+      "advances": 179,
+      "declines": 89,
+      "flat": 10,
+      "above50": 88,
+      "total50": 277,
+      "above200": 47,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2591.8,
+      "ema": 2593.6032735091353,
+      "sma": 2612.6967999999997,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-12",
+      "symbolCount": 277,
+      "advances": 105,
+      "declines": 165,
+      "flat": 7,
+      "above50": 87,
+      "total50": 275,
+      "above200": 51,
+      "total200": 255,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2595.81,
+      "ema": 2593.803885008305,
+      "sma": 2610.5865999999996,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-13",
+      "symbolCount": 278,
+      "advances": 103,
+      "declines": 167,
+      "flat": 7,
+      "above50": 86,
+      "total50": 276,
+      "above200": 53,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2599.93,
+      "ema": 2594.3608045530045,
+      "sma": 2608.651799999999,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-14",
+      "symbolCount": 277,
+      "advances": 187,
+      "declines": 81,
+      "flat": 9,
+      "above50": 100,
+      "total50": 275,
+      "above200": 56,
+      "total200": 255,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2621.26,
+      "ema": 2596.8061859572767,
+      "sma": 2607.299399999999,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-15",
+      "symbolCount": 278,
+      "advances": 171,
+      "declines": 90,
+      "flat": 15,
+      "above50": 101,
+      "total50": 275,
+      "above200": 61,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2625.93,
+      "ema": 2599.453805415706,
+      "sma": 2606.366399999999,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-10-16",
+      "symbolCount": 277,
+      "advances": 174,
+      "declines": 91,
+      "flat": 12,
+      "above50": 115,
+      "total50": 274,
+      "above200": 65,
+      "total200": 255,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2634.17,
+      "ema": 2602.6098231051874,
+      "sma": 2605.3389999999986,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-10-26",
+      "symbolCount": 276,
+      "advances": 99,
+      "declines": 170,
+      "flat": 5,
+      "above50": 112,
+      "total50": 273,
+      "above200": 52,
+      "total200": 254,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2629.82,
+      "ema": 2605.0834755501705,
+      "sma": 2604.248799999999,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-10-27",
+      "symbolCount": 279,
+      "advances": 131,
+      "declines": 137,
+      "flat": 8,
+      "above50": 117,
+      "total50": 276,
+      "above200": 58,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2630.76,
+      "ema": 2607.4177050456096,
+      "sma": 2603.600399999999,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-10-28",
+      "symbolCount": 279,
+      "advances": 240,
+      "declines": 36,
+      "flat": 3,
+      "above50": 148,
+      "total50": 276,
+      "above200": 77,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2664.06,
+      "ema": 2612.567004586918,
+      "sma": 2603.522199999999,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-10-29",
+      "symbolCount": 278,
+      "advances": 181,
+      "declines": 91,
+      "flat": 6,
+      "above50": 163,
+      "total50": 275,
+      "above200": 80,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2695.6,
+      "ema": 2620.1154587153796,
+      "sma": 2604.351199999999,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-10-30",
+      "symbolCount": 279,
+      "advances": 101,
+      "declines": 168,
+      "flat": 8,
+      "above50": 156,
+      "total50": 276,
+      "above200": 79,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2690.15,
+      "ema": 2626.4822351957996,
+      "sma": 2605.1523999999995,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-02",
+      "symbolCount": 279,
+      "advances": 21,
+      "declines": 251,
+      "flat": 6,
+      "above50": 133,
+      "total50": 276,
+      "above200": 69,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2657.5,
+      "ema": 2629.3020319961815,
+      "sma": 2605.4811999999993,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-03",
+      "symbolCount": 279,
+      "advances": 143,
+      "declines": 122,
+      "flat": 14,
+      "above50": 134,
+      "total50": 277,
+      "above200": 70,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2664.13,
+      "ema": 2632.46821090562,
+      "sma": 2605.9267999999993,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-04",
+      "symbolCount": 278,
+      "advances": 98,
+      "declines": 171,
+      "flat": 9,
+      "above50": 137,
+      "total50": 277,
+      "above200": 71,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2665.53,
+      "ema": 2635.473828096018,
+      "sma": 2606.3893999999996,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-05",
+      "symbolCount": 279,
+      "advances": 56,
+      "declines": 210,
+      "flat": 12,
+      "above50": 124,
+      "total50": 278,
+      "above200": 66,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2652.58,
+      "ema": 2637.028934632744,
+      "sma": 2606.416799999999,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-06",
+      "symbolCount": 279,
+      "advances": 158,
+      "declines": 107,
+      "flat": 14,
+      "above50": 127,
+      "total50": 278,
+      "above200": 65,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2655.22,
+      "ema": 2638.6826678479492,
+      "sma": 2606.644599999999,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-13",
+      "symbolCount": 279,
+      "advances": 110,
+      "declines": 159,
+      "flat": 9,
+      "above50": 119,
+      "total50": 278,
+      "above200": 66,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2648.89,
+      "ema": 2639.6106071344993,
+      "sma": 2606.7859999999996,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-17",
+      "symbolCount": 280,
+      "advances": 86,
+      "declines": 184,
+      "flat": 9,
+      "above50": 116,
+      "total50": 279,
+      "above200": 62,
+      "total200": 258,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2636.1,
+      "ema": 2639.291461031363,
+      "sma": 2607.0583999999994,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-18",
+      "symbolCount": 279,
+      "advances": 70,
+      "declines": 199,
+      "flat": 10,
+      "above50": 109,
+      "total50": 278,
+      "above200": 56,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2625.05,
+      "ema": 2637.9967827557844,
+      "sma": 2607.1149999999993,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-11-19",
+      "symbolCount": 280,
+      "advances": 136,
+      "declines": 133,
+      "flat": 10,
+      "above50": 113,
+      "total50": 279,
+      "above200": 59,
+      "total200": 258,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2628.67,
+      "ema": 2637.1488934143495,
+      "sma": 2607.1003999999994,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-20",
+      "symbolCount": 279,
+      "advances": 89,
+      "declines": 181,
+      "flat": 9,
+      "above50": 101,
+      "total50": 278,
+      "above200": 58,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2621.29,
+      "ema": 2635.707175831227,
+      "sma": 2607.151799999999,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-11-23",
+      "symbolCount": 280,
+      "advances": 106,
+      "declines": 164,
+      "flat": 9,
+      "above50": 97,
+      "total50": 279,
+      "above200": 56,
+      "total200": 258,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2623.56,
+      "ema": 2634.602887119297,
+      "sma": 2607.6313999999998,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-11-24",
+      "symbolCount": 279,
+      "advances": 164,
+      "declines": 112,
+      "flat": 3,
+      "above50": 111,
+      "total50": 278,
+      "above200": 61,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2638.95,
+      "ema": 2634.9980791993607,
+      "sma": 2608.5249999999996,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-11-25",
+      "symbolCount": 279,
+      "advances": 170,
+      "declines": 101,
+      "flat": 8,
+      "above50": 125,
+      "total50": 278,
+      "above200": 63,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2647.65,
+      "ema": 2636.1482538176006,
+      "sma": 2610.3109999999997,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-26",
+      "symbolCount": 279,
+      "advances": 86,
+      "declines": 179,
+      "flat": 14,
+      "above50": 117,
+      "total50": 278,
+      "above200": 64,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2636.75,
+      "ema": 2636.2029580160006,
+      "sma": 2611.8997999999997,
+      "regime": "Mixed"
+    },
+    {
+      "date": "2026-11-27",
+      "symbolCount": 279,
+      "advances": 57,
+      "declines": 204,
+      "flat": 18,
+      "above50": 108,
+      "total50": 278,
+      "above200": 59,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2628.17,
+      "ema": 2635.472689105455,
+      "sma": 2614.1947999999998,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-11-30",
+      "symbolCount": 279,
+      "advances": 55,
+      "declines": 211,
+      "flat": 12,
+      "above50": 91,
+      "total50": 278,
+      "above200": 56,
+      "total200": 257,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2616.64,
+      "ema": 2633.7606264595047,
+      "sma": 2616.0743999999995,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-12-01",
+      "symbolCount": 278,
+      "advances": 160,
+      "declines": 102,
+      "flat": 16,
+      "above50": 92,
+      "total50": 277,
+      "above200": 56,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2628.51,
+      "ema": 2633.283296781368,
+      "sma": 2617.8823999999995,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-12-02",
+      "symbolCount": 278,
+      "advances": 120,
+      "declines": 138,
+      "flat": 19,
+      "above50": 91,
+      "total50": 277,
+      "above200": 56,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2631.65,
+      "ema": 2633.134815255789,
+      "sma": 2619.66,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-12-03",
+      "symbolCount": 278,
+      "advances": 72,
+      "declines": 186,
+      "flat": 19,
+      "above50": 80,
+      "total50": 277,
+      "above200": 56,
+      "total200": 256,
+      "nearHigh": 0,
+      "nearLow": 0,
+      "total52": 0,
+      "close": 2624.94,
+      "ema": 2632.3898320507174,
+      "sma": 2620.942,
+      "regime": "Broad weakness"
+    },
+    {
+      "date": "2026-12-04",
+      "symbolCount": 280,
+      "advances": 57,
+      "declines": 213,
+      "flat": 8,
+      "above50": 75,
+      "total50": 279,
+      "above200": 55,
+      "total200": 258,
+      "nearHigh": 26,
+      "nearLow": 143,
+      "total52": 254,
+      "close": 2608.78,
+      "ema": 2630.2434836824705,
+      "sma": 2622.2096,
+      "regime": "Broad weakness"
+    }
+  ],
+  "sectors": [
+    {
+      "name": "Commercial banks",
+      "change": -0.69,
+      "turnover": 1220196025.3,
+      "relative5": 1.4802138829417721,
+      "return5": 0.7315175097276194,
+      "relative20": 3.5626480894644708,
+      "return20": 0.4301489072479736
+    },
+    {
+      "name": "Others",
+      "change": -0.63,
+      "turnover": 61613495.4,
+      "relative5": -0.6941150514176098,
+      "return5": -1.426769753797219,
+      "relative20": 1.1100208345363516,
+      "return20": -1.9482927893531121
+    },
+    {
+      "name": "Hotels & tourism",
+      "change": -0.82,
+      "turnover": 117697178.8,
+      "relative5": -0.15636813198911526,
+      "return5": -0.8929902005466062,
+      "relative20": 0.020584828213010553,
+      "return20": -3.004776206477122
+    },
+    {
+      "name": "Investment",
+      "change": -0.24,
+      "turnover": 313425707.2,
+      "relative5": -0.25536818912662573,
+      "return5": -0.9912598593050492,
+      "relative20": 0.00763804391148426,
+      "return20": -3.017331384422639
+    },
+    {
+      "name": "Hydropower",
+      "change": -0.3,
+      "turnover": 1612053371.8,
+      "relative5": -0.4381675300310861,
+      "return5": -1.1727105510657587,
+      "relative20": -0.6322441701901216,
+      "return20": -3.637858835495633
+    },
+    {
+      "name": "Development banks",
+      "change": -0.8,
+      "turnover": 170980267.6,
+      "relative5": -0.18318392613178025,
+      "return5": -0.9196081542723888,
+      "relative20": -0.9360414438692843,
+      "return20": -3.9324670363872993
+    },
+    {
+      "name": "Non-life insurance",
+      "change": -0.58,
+      "turnover": 50412516.3,
+      "relative5": 0.034493883843556006,
+      "return5": -0.7035363183152454,
+      "relative20": -1.4514514351168017,
+      "return20": -4.432287223725073
+    },
+    {
+      "name": "Life insurance",
+      "change": -0.38,
+      "turnover": 119217736.5,
+      "relative5": -0.17398648469240108,
+      "return5": -0.910478569322315,
+      "relative20": -2.3590463992135158,
+      "return20": -5.312429814449093
+    },
+    {
+      "name": "Manufacturing",
+      "change": -1.16,
+      "turnover": 441502598,
+      "relative5": -0.6561660118674317,
+      "return5": -1.389100693044787,
+      "relative20": -2.4325372291225666,
+      "return20": -5.383697739007253
+    },
+    {
+      "name": "Finance",
+      "change": -0.02,
+      "turnover": 112979846.5,
+      "relative5": 0.19195512965193284,
+      "return5": -0.547236783338445,
+      "relative20": -2.9729439268391555,
+      "return20": -5.907758547835417
+    },
+    {
+      "name": "Microfinance",
+      "change": -0.63,
+      "turnover": 143878069.6,
+      "relative5": -1.093735955246311,
+      "return5": -1.8234423516467646,
+      "relative20": -3.35041735213355,
+      "return20": -6.273814389494625
+    },
+    {
+      "name": "Trading",
+      "change": -1.16,
+      "turnover": 9774303,
+      "relative5": -2.652971179807384,
+      "return5": -3.371173917386583,
+      "relative20": -3.6626793788197665,
+      "return20": -6.576631306758884
+    }
+  ]
 }
 </script>
 <script>
@@ -1187,6 +2449,7 @@ function renderWacc(lots) {
 }
 function render() {
   if(view==='home'){renderPortfolioHome();return;}
+  if(view==='market'){renderMarketPulse();return;}
   if(view==='calendar'){renderMarketCalendar();return;}
   const lots=buildLots(state.trades);
   if(view==='overview'||view==='positions') renderOverview(lots,seriesBySymbol());
@@ -1198,6 +2461,7 @@ function render() {
 }
 const headings={
   home:['Portfolios','Select a portfolio to open its dashboard.'],
+  market:['Market dashboard','Review the market regime, breadth and sector performance at the latest published close.'],
   overview:['Portfolio overview','Track equity, open positions and trade performance.'],
   positions:['Open positions','Review exposure, stop levels and momentum for each holding.'],
   trades:['Trade log','Record, close and review individual trade lots.'],
@@ -1208,14 +2472,15 @@ const headings={
   settings:['Data & settings','Manage prices, backups and sharing.']
 };
 function show(next) {
-  if(next==='home')portfolioOpen=false;
-  if(next!=='home'&&(!portfolioOpen||(READ_ONLY&&!['overview','positions','trades','analysis','calendar','cashflows'].includes(next))))return;
+  const marketLevel=next==='home'||next==='market';
+  if(marketLevel)portfolioOpen=false;
+  if(!marketLevel&&(!portfolioOpen||(READ_ONLY&&!['overview','positions','trades','analysis','calendar','cashflows'].includes(next))))return;
   const changed=view!==next;
   view=next;
   document.body.dataset.page=next;
   for (const name of Object.keys(headings)) $(name).hidden=name!==next;
   document.querySelectorAll('[data-view]').forEach(button => {
-    button.hidden=button.dataset.view!=='home'&&!portfolioOpen;
+    button.hidden=!['home','market'].includes(button.dataset.view)&&!portfolioOpen;
     if(button.dataset.view===next) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
@@ -2634,6 +3899,346 @@ function marketCalendarRows(events){
     safe([...event.details].join(' · '))||'—',
     marketEventSource(event)
   ]);
+}
+
+const marketArchive='https://raw.githubusercontent.com/srijankarki07/nepse-data/main/data/';
+const marketReference='https://raw.githubusercontent.com/binayabaral/nepal-market-data/main/data/';
+const marketSectors={
+  banking:'Commercial banks','development-bank':'Development banks',finance:'Finance',
+  hydropower:'Hydropower',microfinance:'Microfinance','life-insurance':'Life insurance',
+  'non-life-insurance':'Non-life insurance','manufacturing-and-processing':'Manufacturing',
+  'hotels-and-tourism':'Hotels & tourism',trading:'Trading',investment:'Investment',others:'Others'
+};
+const marketPercent=(count,total)=>total?count/total*100:null;
+const marketDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&
+  Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+const marketNumber=value=>value==null||String(value).trim()===''||!Number.isFinite(Number(value))?null:Number(value);
+const marketPrice=value=>marketNumber(value)>0?Number(value):null;
+const marketSum=values=>values.reduce((total,value)=>total+value,0);
+const marketCsvCells=line=>(line.includes('"')?line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/):line.split(','))
+  .map(cell=>cell.trim().replace(/^"|"$/g,'').replace(/""/g,'"'));
+function marketCsv(text){
+  const [first,...lines]=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+  return {headers:marketCsvCells(first),lines};
+}
+function marketRows(text,required){
+  const {headers,lines}=marketCsv(text);
+  if(required.some(key=>!headers.includes(key)))throw Error('Market feed columns missing: '+required.join(', '));
+  return lines.map(line=>{
+    const cells=marketCsvCells(line);
+    if(cells.length!==headers.length)throw Error('Market feed row has the wrong number of cells');
+    return Object.fromEntries(headers.map((key,i)=>[key,cells[i]]));
+  });
+}
+function marketClassification(text){
+  const classes=new Map();
+  for(const row of marketRows(text,['symbol','instrument_type','status'])){
+    const symbol=row.symbol.replaceAll('/','-');
+    const ordinary=row.instrument_type==='ordinary'&&row.status==='listed';
+    if(!row.instrument_type||!row.status||!symbol||classes.has(symbol))throw Error('Invalid security classification');
+    classes.set(symbol,ordinary);
+  }
+  return classes;
+}
+function marketIndexHistory(text,ownArchive){
+  const field=ownArchive?'date':'published_date';
+  const changes=ownArchive?'percentChange':'per_change';
+  const turnover=ownArchive?'turnover':'traded_amount';
+  const entries=new Map();
+  for(const row of marketRows(text,[field,'close'])){
+    const date=row[field],close=marketPrice(row.close);
+    if(!marketDate(date)||close===null||entries.has(date))throw Error('Invalid or duplicate index close');
+    entries.set(date,{close,change:marketNumber(row[changes]),turnover:marketNumber(row[turnover])});
+  }
+  return entries;
+}
+function marketRegime(point){
+  if(!point.symbolCount||point.total50<.8*point.symbolCount||point.total200<.7*point.symbolCount)return null;
+  const fast=marketPercent(point.above50,point.total50),slow=marketPercent(point.above200,point.total200);
+  if(fast>=60&&slow>=50)return 'Broad strength';
+  if(fast<=40&&slow<50)return 'Broad weakness';
+  return 'Mixed';
+}
+function marketMovingAverages(index){
+  const averages=new Map(),window=[];
+  let ema=null;
+  for(const day of [...index.keys()].sort()){
+    const {close}=index.get(day);
+    window.push(close);
+    if(window.length===21)ema=marketSum(window)/21;
+    else if(ema!==null)ema+=(close-ema)*2/22;
+    if(window.length>50)window.shift();
+    averages.set(day,{close,ema,sma:window.length===50?marketSum(window)/50:null});
+  }
+  return averages;
+}
+function calculateMarketOverview({closeFiles,daily,indexFiles,reference,sectorFiles,asOf,previousDay}){
+  const classes=marketClassification(reference);
+  const relativeHistory=marketIndexHistory(indexFiles.recent,true);
+  const index=new Map([...marketIndexHistory(indexFiles.history,false),...relativeHistory]);
+  const averages=marketMovingAverages(index);
+  const allSessions=new Map(),ordinarySessions=new Map();
+  for(const csv of closeFiles){
+    const {headers,lines}=marketCsv(csv);
+    if(headers[0]!=='date'||headers.length<2||new Set(headers).size!==headers.length)throw Error('Invalid wide close file');
+    const symbols=headers.slice(1);
+    for(const line of lines){
+      const [day,...values]=line.split(',');
+      if(!marketDate(day)||day>asOf)continue;
+      if(values.length!==symbols.length||allSessions.has(day))throw Error('Invalid or duplicate closing session');
+      const all=new Map(),ordinary=new Map();
+      for(const [i,symbol] of symbols.entries()){
+        const close=marketPrice(values[i]);
+        if(close===null)continue;
+        all.set(symbol,close);
+        if(classes.get(symbol.replaceAll('/','-'))===true)ordinary.set(symbol,close);
+      }
+      if(all.size){
+        allSessions.set(day,all);
+        ordinarySessions.set(day,ordinary);
+      }
+    }
+  }
+  const days=[...allSessions.keys()].sort();
+  if(days.at(-1)!==asOf||days.at(-2)!==previousDay||!relativeHistory.has(asOf)){
+    throw Error('The daily, wide and index archives have not reached the same session');
+  }
+  const current=allSessions.get(asOf);
+  const dailyCloses=new Map();
+  for(const row of marketRows(daily,['date','symbol'])){
+    if(row.date!==asOf||dailyCloses.has(row.symbol))throw Error('Invalid or duplicate dated close');
+    const close=marketPrice(row.unadjusted_close??row.close);
+    if(close!==null)dailyCloses.set(row.symbol,close);
+  }
+  if(current.size!==dailyCloses.size||[...current].some(([ticker,close])=>dailyCloses.get(ticker)!==close)){
+    throw Error('Dated closes disagree with the wide archive');
+  }
+  const unknown=[...current.keys()].filter(symbol=>!classes.has(symbol.replaceAll('/','-')));
+  if(unknown.length>current.size*.05||ordinarySessions.get(asOf).size<current.size*.5){
+    throw Error('The listed-security reference does not cover this session');
+  }
+  const histories=new Map(),points=[];
+  for(const [i,day] of days.entries()){
+    const quotes=ordinarySessions.get(day),prior=ordinarySessions.get(days[i-1]);
+    const point={date:day,symbolCount:quotes.size,advances:0,declines:0,flat:0,
+      above50:0,total50:0,above200:0,total200:0,nearHigh:0,nearLow:0,total52:0};
+    const cutoff=new Date(Date.parse(day)-364*86400000).toISOString().slice(0,10);
+    for(const [symbol,close] of quotes){
+      const last=prior?.get(symbol);
+      if(last!==undefined)point[close>last?'advances':close<last?'declines':'flat']++;
+      if(!histories.has(symbol))histories.set(symbol,[]);
+      const history=histories.get(symbol);
+      history.push([day,close]);
+      if(i<days.length-60)continue;
+      for(const n of [50,200]){
+        if(history.length<n)continue;
+        point['total'+n]++;
+        const average=marketSum(history.slice(-n).map(([,price])=>price))/n;
+        if(close-average>Math.abs(close)*1e-12)point['above'+n]++;
+      }
+      if(day===asOf&&history[0][0]<=cutoff){
+        const trailing=history.filter(([session])=>session>=cutoff).map(([,price])=>price);
+        if(trailing.length>=200){
+          point.total52++;
+          if(close>=Math.max(...trailing)*.95-1e-8)point.nearHigh++;
+          if(close<=Math.min(...trailing)*1.05+1e-8)point.nearLow++;
+        }
+      }
+    }
+    if(i>=days.length-60)points.push({...point,...averages.get(day),regime:marketRegime(point)});
+  }
+  const benchmark=relativeHistory.get(asOf);
+  const sectorDates=Object.fromEntries([5,20].map(count=>[count,days.at(-1-count)]));
+  const sectors=Object.entries(marketSectors).map(([key,name])=>{
+    const history=sectorFiles[key]?marketIndexHistory(sectorFiles[key],true):new Map();
+    const latest=history.get(asOf);
+    const row={name,change:latest?.change??null,turnover:latest?.turnover??null};
+    for(const n of [5,20]){
+      const date=sectorDates[n],anchor=history.get(date),base=index.get(date);
+      row['relative'+n]=latest&&anchor&&base?(latest.close/anchor.close/(benchmark.close/base.close)-1)*100:null;
+      row['return'+n]=latest&&anchor?(latest.close/anchor.close-1)*100:null;
+    }
+    return row;
+  }).sort((a,b)=>(b.relative20??-Infinity)-(a.relative20??-Infinity)||(b.relative5??-Infinity)-(a.relative5??-Infinity)||a.name.localeCompare(b.name));
+  return {version:3,date:asOf,previous:previousDay,allCount:current.size,unknownCount:unknown.length,
+    index:benchmark,breadth:points.at(-1),points,sectors};
+}
+async function fetchMarketOverview(read,cutoff){
+  const {latest,previous,years}=JSON.parse(await read(marketArchive+'latest.json'));
+  if(!marketDate(latest)||!marketDate(previous)||latest<=previous)throw Error('Market session dates unavailable');
+  // A pre-close run can safely leave the prior verified snapshot in place.
+  if(latest>cutoff)return null;
+  const closeYears=Object.keys(years||{}).map(Number).filter(y=>y<=Number(latest.slice(0,4))).sort((a,b)=>a-b).slice(-3);
+  const [closeFiles,daily,reference,recent,history,sectors]=await Promise.all([
+    Promise.all(closeYears.map(year=>read(marketArchive+'closes/'+year+'.csv'))),
+    read(marketArchive+'daily/'+latest.slice(0,4)+'/'+latest+'.csv'),
+    read(marketReference+'reference/nepse-symbols.csv'),
+    read(marketArchive+'indices/nepse.csv'),
+    read(marketReference+'nepse/NEPSE_INDEX.csv'),
+    Promise.all(Object.keys(marketSectors).map(async key=>{
+      try{return [key,await read(marketArchive+'indices/'+key+'.csv')];}
+      catch{return [key,null];}
+    }))
+  ]);
+  return calculateMarketOverview({closeFiles,daily,reference,indexFiles:{recent,history},
+    sectorFiles:Object.fromEntries(sectors),asOf:latest,previousDay:previous});
+}
+
+if(typeof module==='object'&&module.exports)module.exports={calculateMarketOverview,fetchMarketOverview,marketRegime};
+
+const MARKET_CACHE='nepse-market-pulse-v3';
+const regimeColors={'Broad strength':'#58e4bc',Mixed:'#f5c47f','Broad weakness':'#ee8196'};
+const marketSeriesColors=['#58e4bc','#86a5ff','#f5c47f'];
+function validMarketSnapshot(data){
+  return data?.version===3&&dateOK(data.date)&&data.breadth?.date===data.date&&
+    Array.isArray(data.points)&&Array.isArray(data.sectors);
+}
+function readMarketPulse(){
+  const bundled=JSON.parse($('market-pulse-data').textContent);
+  const seed=validMarketSnapshot(bundled)?bundled:null;
+  if(READ_ONLY)return seed;
+  try{
+    const saved=JSON.parse(localStorage.getItem(MARKET_CACHE));
+    if(validMarketSnapshot(saved)&&(!seed||saved.date>=seed.date))return saved;
+  }catch{}
+  return seed;
+}
+let marketPulse=readMarketPulse(),marketLoading=false,marketAttemptDate='',lastMarketAttempt=0,marketError=false;
+const marketValue=value=>value==null?'—':pct(value);
+const marketSigned=value=>value==null?'—':'<span class="'+sign(value)+'">'+signedPct(value)+'</span>';
+const marketTurnover=value=>value==null?'—':money(value/1e7)+' Cr';
+function marketLegend(items){
+  return '<div class="market-legend micro">'+items.map(([label,color])=>
+    '<span><i class="key" style="--key:'+color+'"></i>'+label+'</span>').join('')+'</div>';
+}
+function marketPlot(points,series,bounds,bands=false){
+  const available=points.flatMap(point=>series.map(([,value])=>value(point))).filter(Number.isFinite);
+  if(available.length<2)return '<p class="empty">Waiting for sufficient closing history.</p>';
+  const min=Math.min(...available),max=Math.max(...available);
+  const pad=Math.max((max-min)*.08,1);
+  const [low,high]=bounds||[min-pad,max+pad];
+  const width=640,height=224,left=53,right=623,top=12,bottom=174;
+  const dx=(right-left)/Math.max(1,points.length-1);
+  const x=i=>left+i*dx,y=v=>bottom-(v-low)/(high-low)*(bottom-top);
+  const grid=[0,.25,.5,.75,1].map(step=>{
+    const value=low+(high-low)*step,py=y(value);
+    return '<path class="market-grid-line" d="M '+left+' '+py+' H '+right+'"/>'+
+      '<text x="'+(left-6)+'" y="'+(py+4)+'" text-anchor="end">'+money(Math.round(value))+(bounds?'%':'')+'</text>';
+  }).join('');
+  const curves=series.map(([,value],j)=>{
+    let previous=false;
+    const path=points.map((point,i)=>{
+      const measurement=value(point);
+      if(!Number.isFinite(measurement)){previous=false;return '';}
+      const command=previous?'L':'M';
+      previous=true;
+      return command+x(i).toFixed(2)+' '+y(measurement).toFixed(2);
+    }).join(' ');
+    return '<path d="'+path+'" fill="none" stroke="'+marketSeriesColors[j]+'" stroke-width="'+(j===0?2.5:1.75)+'" vector-effect="non-scaling-stroke"/>';
+  }).join('');
+  const regime=bands?points.map((point,i)=>
+    '<rect x="'+(x(i)-dx/2)+'" y="181" width="'+dx+'" height="7" fill="'+(regimeColors[point.regime]||'#455369')+'"/>').join(''):'';
+  const ticks=[0,Math.floor((points.length-1)/2),points.length-1].map((i,j)=>
+    '<text x="'+x(i)+'" y="210" text-anchor="'+['start','middle','end'][j]+'">'+dateLabel(points[i].date)+'</text>').join('');
+  const labels=series.map(([label],i)=>[label,marketSeriesColors[i]]);
+  return '<svg class="market-plot" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+
+    safe(series.map(([label])=>label).join(', ')+' from '+dateLabel(points[0].date)+' to '+dateLabel(points.at(-1).date))+'">'+
+    grid+curves+regime+ticks+'</svg>'+marketLegend(labels)+
+    (bands?marketLegend([...Object.entries(regimeColors),['Insufficient data','#455369']]):'');
+}
+function marketStat(label,value,detail){
+  return '<div><div class="label">'+label+'</div><strong>'+value+'</strong><div class="micro">'+detail+'</div></div>';
+}
+function marketBreadth(data){
+  const row=data.breadth;
+  const compared=row.advances+row.declines+row.flat;
+  const net=marketPercent(row.advances-row.declines,compared);
+  const fast=marketPercent(row.above50,row.total50),slow=marketPercent(row.above200,row.total200);
+  const latest='<div class="market-stats">'+
+    marketStat('Net advances',marketSigned(net),row.advances+' up · '+row.declines+' down · '+row.flat+' flat')+
+    marketStat('Above 50 SMA',marketValue(fast),row.above50+' of '+row.total50+' eligible')+
+    marketStat('Above 200 SMA',marketValue(slow),row.above200+' of '+row.total200+' eligible')+
+    '</div>';
+  return latest+marketPlot(data.points.slice(-20),[
+    ['50 SMA breadth',point=>marketPercent(point.above50,point.total50)],
+    ['200 SMA breadth',point=>marketPercent(point.above200,point.total200)]
+  ],[0,100])+'<p class="micro">'+compared+' of '+row.symbolCount+' ordinary shares with a close had a close in both sessions. '+
+    data.unknownCount+' of '+data.allCount+' traded securities lacked classification and were excluded.</p>'+
+    '<details><summary>52-week closing range</summary><p class="micro">'+row.nearHigh+' near the high · '+row.nearLow+
+    ' near the low · '+row.total52+' eligible. Near means within 5% of the closing extreme.</p></details>';
+}
+function marketSectorTable(data){
+  const headers=['Sector','20S vs NEPSE','5S vs NEPSE','20S return','5S return','1S return','Turnover (NPR)'];
+  return table(headers,data.sectors.map(row=>[
+    safe(row.name),marketSigned(row.relative20),marketSigned(row.relative5),marketSigned(row.return20),marketSigned(row.return5),
+    marketSigned(row.change),marketTurnover(row.turnover)
+  ]),'Sector closes are unavailable for this session.');
+}
+function renderMarketPulse(){
+  $('market-refresh').disabled=marketLoading;
+  const data=marketPulse;
+  $('market-asof').textContent=(data?'Session '+dateLabel(data.date)+'. ':'')+
+    (marketLoading?'Checking end-of-day feeds…':marketError?'Could not verify a newer session.':
+      READ_ONLY?(data?'Read-only end-of-day snapshot.':'Market data was unavailable when this page was exported.'):
+        data?'Verified archive snapshot.':'Waiting for a complete end-of-day session.');
+  $('market-body').hidden=!data;
+  if(data){
+    const point=data.breadth,regime=point.regime;
+    const changed=[...data.points].reverse().findIndex(row=>row.regime!==regime);
+    const since=changed>0?data.points.at(-changed).date:null;
+    $('market-regime').innerHTML='<div class="market-stats">'+
+      marketStat('NEPSE close',money(data.index.close),marketSigned(data.index.change)+' · NPR '+marketTurnover(data.index.turnover))+
+      marketStat('Market regime','<span style="color:'+(regimeColors[regime]||'#a5b2c7')+'">'+
+        (regime||'Insufficient coverage')+'</span>',since?'Since '+dateLabel(since):'Current breadth regime')+
+      marketStat('Ordinary shares',money(point.symbolCount),'Classified shares with a session close')+
+      '</div>';
+    $('market-trend').innerHTML=marketPlot(data.points,[
+      ['NEPSE close',row=>row.close],['21 EMA',row=>row.ema],['50 SMA',row=>row.sma]
+    ],null,true);
+    $('market-breadth').innerHTML=marketBreadth(data);
+    $('market-sectors').innerHTML=marketSectorTable(data);
+  }
+  maybeRefreshMarketPulse();
+}
+function maybeRefreshMarketPulse(){
+  if(READ_ONLY||marketLoading||view!=='market'||document.visibilityState==='hidden')return;
+  const now=new Date(),day=nepalDate.format(now);
+  if(marketAttemptDate!==day||(Number(nepalHour.format(now))>=15&&marketPulse?.date!==day&&
+    now.getTime()-lastMarketAttempt>=30*60*1000))void refreshMarketPulse();
+}
+async function refreshMarketPulse(){
+  if(READ_ONLY||marketLoading)return;
+  const now=new Date();
+  marketAttemptDate=nepalDate.format(now);
+  lastMarketAttempt=now.getTime();
+  marketLoading=true;
+  marketError=false;
+  TODAY=marketAttemptDate;
+  for(const input of document.querySelectorAll('input[type=date]'))input.max=TODAY;
+  renderMarketPulse();
+  const beforeClose=Number(nepalHour.format(now))<15;
+  const cutoff=beforeClose?new Date(Date.parse(TODAY)-86400000).toISOString().slice(0,10):TODAY;
+  try{
+    const data=await fetchMarketOverview(async url=>{
+      const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw Error('Market feed unavailable');
+      return response.text();
+    },cutoff);
+    if(data&&(!marketPulse||data.date>=marketPulse.date)){
+      marketPulse=data;
+      try{localStorage.setItem(MARKET_CACHE,JSON.stringify(data));}catch{}
+    }
+  }catch{
+    marketError=true;
+  }finally{
+    marketLoading=false;
+    if(view==='market')renderMarketPulse();
+  }
+}
+$('market-refresh').addEventListener('click',refreshMarketPulse);
+if(!READ_ONLY){
+  setInterval(maybeRefreshMarketPulse,60000);
+  document.addEventListener('visibilitychange',maybeRefreshMarketPulse);
 }
 
 function renderPortfolioHome(){

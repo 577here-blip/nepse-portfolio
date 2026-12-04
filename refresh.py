@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import re
+import subprocess
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -109,6 +110,50 @@ def safe_fetch(label, operation):
         return None
 
 
+def market_snapshot(page, previous, cutoff, today):
+    if not script_pattern("market-pulse-data").search(page):
+        return page
+
+    def snapshot(html):
+        if not html or not script_pattern("market-pulse-data").search(html):
+            return None
+        data = get_data(html, "market-pulse-data")
+        if data and data.get("version") == 3 and date.fromisoformat(data["date"]) <= today:
+            return data
+        return None
+
+    def fetch_market():
+        result = subprocess.run(
+            ["node", str(ROOT / "fetch-market.cjs"), cutoff.isoformat()],
+            capture_output=True, text=True, encoding="utf-8", timeout=120,
+        )
+        if result.returncode:
+            raise ValueError(result.stderr.strip())
+        return json.loads(result.stdout)
+
+    try:
+        fresh = fetch_market()
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        print(f"::warning::Market overview refresh failed: {error}")
+        fresh = None
+    candidates = []
+    for html in (page, previous):
+        try:
+            candidates.append(snapshot(html))
+        except (AttributeError, KeyError, TypeError, ValueError):
+            print("::warning::Previous market snapshot was invalid.")
+    if fresh:
+        candidates.append(fresh)
+
+    def quality(data):
+        sector_coverage = sum(row.get("change") is not None for row in data["sectors"])
+        return data["date"], sector_coverage
+
+    latest = max(filter(None, reversed(candidates)), key=quality, default=None)
+    print("Market overview session:", latest["date"] if latest else "unavailable")
+    return set_data(page, "market-pulse-data", latest)
+
+
 def refresh(page, previous, today, after_close):
     portfolio = get_data(page, "journal-data")
     portfolio.setdefault("benchmarkFeed", {})
@@ -163,6 +208,7 @@ def refresh(page, previous, today, after_close):
     metadata["date"] = today.isoformat()
     for name, value in (("journal-data", portfolio), ("market-calendar-data", market), ("snapshot-meta", metadata)):
         page = set_data(page, name, value)
+    page = market_snapshot(page, previous, cutoff, today)
     print("Latest stock close:", portfolio.get("priceSession"), "| Book closes checked:", market.get("refreshed", {}).get("nepseiq"))
     return page
 
