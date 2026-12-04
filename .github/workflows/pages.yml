@@ -1,0 +1,44 @@
+name: Refresh and deploy NEPSE dashboard
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "45 9,12 * * *" # 15:30 and 18:30 Nepal time
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Update closing prices and book closures
+        env:
+          PUBLISHED_PAGE: ${{ steps.pages.outputs.base_url }}
+        run: python3 refresh.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy read-only dashboard
+        id: deployment
+        uses: actions/deploy-pages@v4
