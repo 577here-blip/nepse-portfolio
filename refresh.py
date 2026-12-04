@@ -111,6 +111,7 @@ def safe_fetch(label, operation):
 
 def refresh(page, previous, today, after_close):
     portfolio = get_data(page, "journal-data")
+    portfolio.setdefault("benchmarkFeed", {})
     market = get_data(page, "market-calendar-data")
     metadata = get_data(page, "snapshot-meta")
     cutoff = today if after_close else today - timedelta(days=1)
