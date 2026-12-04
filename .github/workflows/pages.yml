@@ -22,7 +22,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
         id: pages
-      - name: Update closing prices and book closures
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Update markets, closing prices and book closures
         env:
           PUBLISHED_PAGE: ${{ steps.pages.outputs.base_url }}
         run: python3 refresh.py
