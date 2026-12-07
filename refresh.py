@@ -1,7 +1,7 @@
 """Build the public dashboard from its checked-in demo and end-of-day feeds."""
 import csv
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from html.parser import HTMLParser
 import json
 import math
@@ -10,12 +10,14 @@ from pathlib import Path
 import re
 import subprocess
 from urllib.request import Request, urlopen
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
 ARCHIVE = "https://raw.githubusercontent.com/srijankarki07/nepse-data/main/data/"
 INDEX = "https://raw.githubusercontent.com/binayabaral/nepal-market-data/main/data/nepse/NEPSE_INDEX.csv"
 BOOK_CLOSE = "https://nepseiq.com/book-closure"
+ADJUSTED_HISTORY = "https://www.nepsealpha.com/trading/1/history"
 BOOK_HEADERS = ["Stock", "Book closes", "For", "Fiscal year", "AGM"]
 
 
@@ -117,6 +119,31 @@ def closing_prices(raw, today, symbol=None):
     return prices
 
 
+def adjusted_prices(symbol, cutoff):
+    def epoch(day):
+        return int(datetime.combine(day, time.min, tzinfo=timezone.utc).timestamp())
+
+    query = urlencode({"symbol": symbol, "resolution": "1D", "currencyCode": "NRS",
+                       "from": epoch(cutoff - timedelta(days=550)),
+                       "to": epoch(cutoff + timedelta(days=1))})
+    data = json.loads(fetch(f"{ADJUSTED_HISTORY}?{query}"))
+    if not isinstance(data, dict) or data.get("s") != "ok":
+        raise ValueError("Adjusted chart returned no data")
+    timestamps, closes = data.get("t"), data.get("c")
+    if not isinstance(timestamps, list) or not isinstance(closes, list) or len(timestamps) != len(closes):
+        raise ValueError("Unexpected adjusted chart columns")
+    prices = {}
+    for stamp, close in zip(timestamps, closes):
+        try:
+            day = datetime.fromtimestamp(stamp, timezone.utc).date()
+            price = float(close)
+        except (TypeError, ValueError, OverflowError, OSError):
+            continue
+        if cutoff - timedelta(days=550) <= day <= cutoff and math.isfinite(price) and price > 0:
+            prices[day.isoformat()] = price
+    return prices
+
+
 def safe_fetch(label, operation):
     try:
         value = operation()
@@ -179,6 +206,9 @@ def refresh(page, previous, today, after_close):
     metadata = get_data(page, "snapshot-meta")
     cutoff = today if after_close else today - timedelta(days=1)
     tickers = sorted({trade["symbol"] for trade in portfolio["trades"]})
+    open_tickers = sorted({trade["symbol"] for trade in portfolio["trades"] if not trade["sold"]})
+    adjusted = {symbol: prices for symbol, prices in portfolio.get("adjustedFeed", {}).items()
+                if symbol in open_tickers and prices}
     if previous:
         try:
             prior = get_data(previous, "journal-data")
@@ -186,6 +216,9 @@ def refresh(page, previous, today, after_close):
                 for symbol in tickers:
                     portfolio["feed"].setdefault(symbol, {}).update(prior.get("feed", {}).get(symbol, {}))
                 portfolio["benchmarkFeed"].update(prior.get("benchmarkFeed", {}))
+                for symbol, prices in prior.get("adjustedFeed", {}).items():
+                    if symbol in open_tickers and prices and max(prices) >= max(adjusted.get(symbol, {}), default=""):
+                        adjusted[symbol] = prices
                 previous_market = get_data(previous, "market-calendar-data")
                 if previous_market.get("refreshed", {}).get("nepseiq"):
                     market["sources"]["nepseiq"] = previous_market["sources"]["nepseiq"]
@@ -213,6 +246,16 @@ def refresh(page, previous, today, after_close):
     days = [day for symbol in tickers for day in portfolio["feed"].get(symbol, {})]
     if days:
         portfolio["priceSession"] = max(days)
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        def adjusted_stock(symbol):
+            return safe_fetch(f"{symbol} adjusted closes", lambda: adjusted_prices(symbol, cutoff))
+
+        for symbol, prices in zip(open_tickers, workers.map(adjusted_stock, open_tickers)):
+            if prices and max(prices) >= max(adjusted.get(symbol, {}), default=""):
+                # A new corporate action can revise older bars. Replace the entire series.
+                adjusted[symbol] = prices
+    portfolio["adjustedFeed"] = adjusted
+    print("Adjusted price coverage:", len(adjusted), "of", len(open_tickers), "open symbols")
 
     books = safe_fetch("NepseIQ book-close calendar", lambda: book_rows(fetch(BOOK_CLOSE), today))
     if books:
@@ -240,4 +283,9 @@ if __name__ == "__main__":
     previous = safe_fetch("Existing deployment", lambda: fetch(live_url)) if live_url else None
     output = ROOT / "public"
     output.mkdir(exist_ok=True)
-    (output / "index.html").write_text(refresh(template, previous, now.date(), now.hour >= 15), encoding="utf-8")
+    page = refresh(template, previous, now.date(), now.hour >= 15)
+    (output / "index.html").write_text(page, encoding="utf-8")
+    adjusted = get_data(page, "journal-data")["adjustedFeed"]
+    (output / "adjusted-prices.json").write_text(
+        json.dumps({"version": 1, "series": adjusted}, separators=(",", ":")), encoding="utf-8"
+    )

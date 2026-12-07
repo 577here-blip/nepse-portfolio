@@ -1775,7 +1775,8 @@ function validate(data) {
   const dictionary = (o) => o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([s,v]) => symbolOK(s) && series(v));
   if (!data || !Array.isArray(data.trades) || !data.trades.every(validTrade) ||
     new Set(data.trades.map(t => t.id)).size !== data.trades.length || !dictionary(data.feed) || !dictionary(data.manual) || !series(data.benchmark) ||
-    (data.priceSession!=null&&!dateOK(data.priceSession))||(data.benchmarkFeed!=null&&!series(data.benchmarkFeed))) {
+    (data.priceSession!=null&&!dateOK(data.priceSession))||(data.benchmarkFeed!=null&&!series(data.benchmarkFeed))||
+    (data.adjustedFeed!=null&&!dictionary(data.adjustedFeed))) {
     throw Error('This backup does not contain a valid portfolio.');
   }
   const {capital,...rest}=data;
@@ -2036,6 +2037,12 @@ function movingAverage(prices,rule){
   for(const [,price] of prices.slice(window))average+=(price-average)*alpha;
   return average;
 }
+function adjustedCloses(symbol, rawClose){
+  if(!rawClose)return [];
+  const prices=state.adjustedFeed?.[symbol];
+  if(!prices || !positive(prices[rawClose[0]]))return [];
+  return Object.entries(prices).filter(([day])=>day<=rawClose[0]).sort(([a],[b])=>a.localeCompare(b));
+}
 function stopReadings(lots,series){
   const averages=new Map();
   return new Map(lots.filter(t=>!t.sold).map(lot=>{
@@ -2046,7 +2053,7 @@ function stopReadings(lots,series){
     if(moving){
       const key=lot.symbol+'|'+rule;
       if(!averages.has(key)){
-        const closes=(series[lot.symbol]||[]).filter(([date])=>date<=TODAY);
+        const closes=adjustedCloses(lot.symbol,quote(series[lot.symbol],TODAY,''));
         averages.set(key,{price:movingAverage(closes,rule),asOf:closes.at(-1)?.[0]});
       }
       ({price,asOf}=averages.get(key));
@@ -2430,10 +2437,10 @@ function renderTrades(lots) {
 function formatStop(stop){
   if(!stop||stop.rule==='none')return '—';
   const label=stopLabels[stop.rule];
-  if(stop.price==null)return '<span class="micro">'+(label?'Auto · '+label+' · waiting for closes':'Fixed · missing price')+'</span>';
+  if(stop.price==null)return '<span class="micro">'+(label?'Auto · '+label+' · waiting for adjusted closes':'Fixed · missing price')+'</span>';
   const color=stop.breached?'stop-hit':label?'auto-stop':'';
   return '<strong class="'+color+'">'+money(stop.price)+'</strong>'+
-    (label?' <span class="micro">· Auto · '+label+' · '+dateLabel(stop.asOf)+'</span>':' <span class="micro">· Fixed</span>')+
+    (label?' <span class="micro">· Auto · '+label+' (adjusted) · '+dateLabel(stop.asOf)+'</span>':' <span class="micro">· Fixed</span>')+
     (stop.breached?' <span class="neg micro">stop reached</span>':'');
 }
 function renderWacc(lots) {
@@ -4483,7 +4490,7 @@ function renderPositions(positions,series,equity,lotCount,recordedStops,calculat
   $('position-metrics').innerHTML=cards.map(([label,value,note,highlight=''])=>'<article class="card'+highlight+'"><div class="label">'+label+
     '</div><div class="value">'+value+'</div><div class="micro">'+note+'</div></article>').join('');
   $('hold-count').textContent=positions.length+' '+(positions.length===1?'ticker':'tickers')+' · '+lotCount+' open '+(lotCount===1?'lot':'lots')+
-    (recordedStops>calculatedStops?' · '+(recordedStops-calculatedStops)+' stops awaiting prices':'');
+    (recordedStops>calculatedStops?' · '+(recordedStops-calculatedStops)+' stops awaiting prices or adjusted history':'');
   $('position-weight-note').textContent=(equity>0?'Weight is market value ÷ account equity, including cash.':'Weight is each holding’s share of open exposure.')+
     (estimated?' Unpriced lots are valued at cost.':'');
   const selected=positions.filter(p=>{
@@ -4501,8 +4508,8 @@ function renderPositions(positions,series,equity,lotCount,recordedStops,calculat
     const last=closes.at(-1), prior=closes.at(-22);
     const momentum=prior?(last[1]/prior[1]-1)*100:null;
     const relative=prior&&index[prior[0]]&&index[last[0]]?momentum-(index[last[0]]/index[prior[0]]-1)*100:null;
-    const sma=movingAverage(closes,'sma50');
-    const trend=sma==null?null:(last[1]/sma-1)*100;
+    const sma=movingAverage(adjusted,'sma50');
+    const trend=sma==null?null:(adjusted.at(-1)[1]/sma-1)*100;
     const bookClose=bookClosures.get(p.symbol);
     const bookBadge=bookClose?'<div><button class="book-close-chip'+(bookClose.days<=7?' soon':'')+
       '" type="button" data-book-close="'+bookClose.date+'" title="'+dateLabel(bookClose.date)+'">'+bookCloseCountdown(bookClose.days)+
@@ -4523,7 +4530,7 @@ function renderPositions(positions,series,equity,lotCount,recordedStops,calculat
   }
   $('holdings').innerHTML=table([
     'Ticker','Kitta','Avg cost','Unadjusted close (NPR)','Value (NPR)','Weight','Unrealised P&L','Stop loss (NPR)',
-    'Risk to stops','21-session return','21-session vs NEPSE','Distance from 50 SMA'
+    'Risk to stops','21-session return','21-session vs NEPSE','Distance from adjusted 50 SMA'
   ],rows,positions.length?'No positions match this filter.':'No open positions. Add a trade to start tracking a holding.','holdings',keys);
 }
 
