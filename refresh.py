@@ -38,6 +38,24 @@ def set_data(page, name, value):
     return script_pattern(name).sub(lambda m: m[1] + safe_json + m[3], page, count=1)
 
 
+def apply_published_portfolio(page, path):
+    snapshot = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(snapshot, dict) or snapshot.get("version") != 1 or "portfolio" not in snapshot:
+        raise ValueError("Unsupported portfolio snapshot format")
+    portfolio = snapshot["portfolio"]
+    if portfolio is None:
+        return page
+    if not isinstance(portfolio, dict) or not portfolio.get("trades") or not all(
+        isinstance(portfolio.get(key), kind)
+        for key, kind in (("trades", list), ("cashFlows", list), ("feed", dict),
+                          ("manual", dict), ("benchmark", dict))
+    ):
+        raise ValueError("Invalid portfolio snapshot")
+    if not get_data(page, "snapshot-meta"):
+        raise ValueError("Refusing to use an editable dashboard template")
+    return set_data(page, "journal-data", portfolio)
+
+
 class TableRows(HTMLParser):
     def __init__(self, markup):
         super().__init__()
@@ -215,7 +233,9 @@ def refresh(page, previous, today, after_close):
 
 if __name__ == "__main__":
     now = datetime.now(ZoneInfo("Asia/Kathmandu"))
-    template = (ROOT / "index.html").read_text(encoding="utf-8")
+    template = apply_published_portfolio(
+        (ROOT / "index.html").read_text(encoding="utf-8"), ROOT / "portfolio.json"
+    )
     live_url = os.environ.get("PUBLISHED_PAGE")
     previous = safe_fetch("Existing deployment", lambda: fetch(live_url)) if live_url else None
     output = ROOT / "public"
