@@ -4508,6 +4508,7 @@ function renderPositions(positions,series,equity,lotCount,recordedStops,calculat
     const last=closes.at(-1), prior=closes.at(-22);
     const momentum=prior?(last[1]/prior[1]-1)*100:null;
     const relative=prior&&index[prior[0]]&&index[last[0]]?momentum-(index[last[0]]/index[prior[0]]-1)*100:null;
+    const adjusted=adjustedCloses(p.symbol,last);
     const sma=movingAverage(adjusted,'sma50');
     const trend=sma==null?null:(adjusted.at(-1)[1]/sma-1)*100;
     const bookClose=bookClosures.get(p.symbol);
